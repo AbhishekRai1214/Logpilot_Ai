@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: logpilot-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-logpilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-logpilot_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-logpilot}
+    ports:
+      - "5432:5432"
+    volumes:
+      - logpilot_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-logpilot} -d ${POSTGRES_DB:-logpilot}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  analyzer:
+    build:
+      context: .
+      dockerfile: services/analyzer/Dockerfile
+    container_name: logpilot-analyzer
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: production
+      DEBUG: "false"
+      HOST: "0.0.0.0"
+      PORT: "8000"
+      CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000"
+      ALLOWED_BASE_DIR: "/workspace"
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_API_KEY: ${AI_API_KEY:-}
+      DATABASE_URL: "postgresql+asyncpg://${POSTGRES_USER:-logpilot}:${POSTGRES_PASSWORD:-logpilot_dev_password}@postgres:5432/${POSTGRES_DB:-logpilot}"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./examples:/workspace/examples:ro
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: logpilot-web
+    restart: unless-stopped
+    depends_on:
+      analyzer:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      INTERNAL_ANALYZER_URL: "http://analyzer:8000"
+      NEXT_PUBLIC_ANALYZER_URL: "http://localhost:8000"
+    ports:
+      - "3000:3000"
+
+volumes:
+  logpilot_pgdata:

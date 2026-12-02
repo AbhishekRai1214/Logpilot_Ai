@@ -1,0 +1,76 @@
+name: LogPilot AI CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  analyzer-tests:
+    name: Analyzer Service (Python 3.13 + Pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+          cache-dependency-path: services/analyzer/requirements.txt
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r services/analyzer/requirements.txt
+
+      - name: Run Analyzer Test Suite
+        run: pytest -c services/analyzer/pytest.ini services/analyzer/tests
+
+      - name: Run Sample Project Test Suite
+        run: pytest -c examples/buggy-python-project/pytest.ini examples/buggy-python-project/tests
+
+  web-ci:
+    name: Web Dashboard (Node 22 + Lint + Typecheck + Build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Node dependencies
+        working-directory: apps/web
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: TypeScript typecheck
+        working-directory: apps/web
+        run: npx tsc --noEmit
+
+      - name: ESLint check
+        working-directory: apps/web
+        run: npm run lint
+
+      - name: Next.js production build
+        working-directory: apps/web
+        run: npm run build
+
+  docker-compose-validate:
+    name: Validate Container Configuration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml
+        run: docker compose config -q
