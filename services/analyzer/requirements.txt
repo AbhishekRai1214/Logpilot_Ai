@@ -1,0 +1,19 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+pydantic-settings>=2.5.0
+python-dotenv>=1.0.0
+
+# Database — SQLite for local dev, PostgreSQL for production
+# SQLAlchemy is the ORM (Object-Relational Mapper). Think of it as a translator
+# between Python objects and database tables.
+sqlalchemy[asyncio]>=2.0.36
+aiosqlite>=0.20.0          # async SQLite driver (local development)
+asyncpg>=0.30.0            # async PostgreSQL driver (production)
+alembic>=1.14.0            # database migration manager
+
+# Testing dependencies
+pytest>=8.3.0
+anyio[asyncio]>=4.0.0
+httpx>=0.27.0
+pytest-anyio>=0.0.0
